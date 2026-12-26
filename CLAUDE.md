@@ -22,13 +22,13 @@ Claudeは設計担当として、設計、実装、テスト、レビュー指�
 作業ブランチの差分を `main` と比較してレビューする。
 
 ```bash
-codex exec review -m gpt-6.3-astra --base main
+codex exec review -m gpt-6.3-astra --effort high --base main
 ```
 
 コミット前の変更だけを見る場合は次を使う。
 
 ```bash
-codex exec review -m gpt-6.3-astra --uncommitted
+codex exec review -m gpt-6.3-astra --effort high --uncommitted
 ```
 
 - `--base` や `--uncommitted` と追加の指示文は併用できない。レビュー基準は `AGENTS.md` の `Review guidelines` に書く。
