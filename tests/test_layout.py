@@ -17,24 +17,9 @@ from keyboard_design.layout import build_keys, find_problems, overlap
 from keyboard_design.schema import SIDES, Keyboard, Layout, load
 
 ROOT = Path(__file__).parents[1]
-# 出典(ZMKのlotus58-layouts.dtsi、左手側)のキー左上座標と大きさ。単位は1/100u。
-# T4は回転前の矩形で、回転中心(625, 475)は矩形の中心と一致する。
-ZMK_LEFT = {
-    **{f"R{r}C{c}": (c * 100, y + r * 100, 100, 100, 0)
-       for r in range(4) for c, y in enumerate((50, 37, 12, 0, 12, 25))},
-    "ENC": (625, 75, 100, 100, 0),
-    "IN": (625, 275, 100, 100, 0),
-    "T1": (250, 412, 100, 100, 0),
-    "T2": (350, 415, 100, 100, 0),
-    "T3": (450, 425, 100, 100, 0),
-    "T4": (575, 400, 100, 150, 30),
-}  # fmt: skip
-
-# 同じくlotus58.dtsiのmatrix-transform(左手側)
-ZMK_LEFT_MATRIX = {
-    **{f"R{r}C{c}": (r, c) for r in range(4) for c in range(6)},
-    **{"ENC": (4, 0), "T1": (4, 1), "T2": (4, 2), "T3": (4, 3), "T4": (4, 4), "IN": (4, 5)},
-}
+# 実機SparAkasha(MIT、te9no/zmk-config-SparAkashaAnanta fb5f6e8)のSAA.dtsiから求めた、
+# 左手側の小指外側列のキー中心(u)と角度。Q段、A段、Z段の順
+SPAR_AKASHA = [(1.84, -1.22, 15), (1.66, -0.15, 5), (1.66, 0.93, -5)]
 
 
 @pytest.fixture
@@ -46,17 +31,38 @@ def raw_layout() -> dict:
     return yaml.safe_load((ROOT / "config/layout.yaml").read_text(encoding="utf-8"))
 
 
-def test_left_matches_zmk_source(layout):
-    keys = {k.id.removeprefix("L_"): k for k in build_keys(layout, "left")}
-    assert keys.keys() == ZMK_LEFT.keys()
-    for name, (x, y, w, h, rot) in ZMK_LEFT.items():
+def by_name(layout, side="left"):
+    return {k.id[2:]: k for k in build_keys(layout, side)}
+
+
+def test_arc_matches_real_lotus_keyboard(layout):
+    """実機の座標をA段が水平になるように5度戻し、円弧の形と角度を比べる。"""
+    keys = by_name(layout)
+    home, (hx, hy, home_angle) = keys["R2C0"], SPAR_AKASHA[1]
+    c, s = math.cos(math.radians(home_angle)), math.sin(math.radians(home_angle))
+    for name, (x, y, angle) in zip(("R1C0", "R2C0", "R3C0"), SPAR_AKASHA, strict=True):
+        dx, dy = x - hx, y - hy
+        expected = (dx * c + dy * s, dy * c - dx * s)
         k = keys[name]
-        assert k.x == pytest.approx((x + w / 2) / 100 * layout.pitch_mm), name
-        assert k.y == pytest.approx((y + h / 2) / 100 * layout.pitch_mm), name
-        assert k.height == pytest.approx(h / 100 * layout.pitch_mm - layout.keycap_gap_mm), name
-        assert k.width == pytest.approx(w / 100 * layout.pitch_mm - layout.keycap_gap_mm), name
-        assert k.rotation == rot, name
-        assert k.matrix == ZMK_LEFT_MATRIX[name], name
+        actual = ((k.x - home.x) / layout.pitch_mm, (k.y - home.y) / layout.pitch_mm)
+        assert actual == pytest.approx(expected, abs=0.02), name
+        assert k.rotation == angle - home_angle, name
+
+
+def test_columns_curve_inward(layout):
+    keys = by_name(layout)
+    for c in range(6):
+        assert keys[f"R0C{c}"].x > keys[f"R1C{c}"].x > keys[f"R2C{c}"].x
+        assert keys[f"R3C{c}"].x > keys[f"R2C{c}"].x
+
+
+def test_adjacent_cells_touch_at_inner_corner(layout):
+    cells = Layout.model_validate(raw_layout() | {"keycap_gap_mm": 0})
+    keys = by_name(cells)
+    for r in range(3):
+        _, _, lower_right, _ = keys[f"R{r}C0"].corners()
+        _, upper_right, _, _ = keys[f"R{r + 1}C0"].corners()
+        assert lower_right == pytest.approx(upper_right)
 
 
 def test_right_is_mirror_of_left(layout):
@@ -69,14 +75,28 @@ def test_right_is_mirror_of_left(layout):
 
 def test_right_legends_read_left_to_right(layout):
     keys = [k for k in build_keys(layout, "right") if k.id.startswith("R_R1")]
-    assert [k.legend for k in sorted(keys, key=lambda k: k.x)] == ["Y", "U", "I", "O", "P", "-"]
+    assert [k.legend for k in sorted(keys, key=lambda k: k.x)] == ["Y", "U", "I", "O", "P", "="]
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_layout_has_29_keys_and_no_problems(layout, side):
+def test_layout_has_30_keys_and_no_problems(layout, side):
     keys = build_keys(layout, side)
-    assert sum(k.kind == "key" for k in keys) == 29
+    assert len(keys) == 30
     assert find_problems(keys) == []
+
+
+def test_matrix_fills_5_rows_by_6_columns(layout):
+    keys = by_name(layout)
+    for name, k in keys.items():
+        if name.startswith("R"):
+            assert name == f"R{k.matrix[0]}C{k.matrix[1]}"
+    assert [keys[t].matrix for t in ("T1", "T2", "T3")] == [(4, 3), (4, 4), (4, 5)]
+    assert {k.matrix for k in keys.values()} == {(r, c) for r in range(5) for c in range(6)}
+
+
+def test_us_ansi_characters_are_all_present(layout):
+    legends = {k.legend for side in SIDES for k in build_keys(layout, side)}
+    assert set("ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890`-=[]\\;',./") <= legends
 
 
 def test_overlap_considers_rotation(layout):
@@ -96,18 +116,20 @@ def test_problems_are_reported(layout):
 
 def test_schema_rejects_bad_input():
     raw = raw_layout()
-    enc, inner, *rest = raw["extras"]
+    first, *rest = raw["thumbs"]
     legends = raw["legends"]
-    bad_legend = legends["left"] | {"extras": legends["left"]["extras"] | {"T4": "変換"}}
+    bad_legend = legends["left"] | {"thumbs": legends["left"]["thumbs"] | {"T2": "変換"}}
     for change in (
         {"pitch_mm": math.nan},
         {"unknown": 1},
-        {"rows": 3},
+        {"row_angles_deg": [20, 10, 0, -10]},
+        {"row_angles_deg": [20, 10, 0, -10, -25]},
+        {"row_angles_deg": [-20, -10, 0, 10, 20]},
+        {"row_angles_deg": [25, 15, 5, -5, -15]},
+        {"row_angles_deg": [15, 10, 5, 0, -5]},
         {"columns": raw["columns"][1::-1] + raw["columns"][2:]},
-        {"extras": [enc | {"w_u": 1.5}, inner, *rest]},
-        {"extras": [enc, inner | {"w_u": 0.05}, *rest]},
-        {"extras": [enc, inner | {"h_u": True}, *rest]},
-        {"extras": [enc, inner | {"id": "A&B"}, *rest]},
+        {"thumbs": [first | {"x_u": True}, *rest]},
+        {"thumbs": [first | {"id": "C0"}, *rest]},
         {"legends": legends | {"left": bad_legend}},
     ):
         with pytest.raises(ValidationError):
@@ -152,8 +174,8 @@ def test_svg_geometry_matches_model():
                 (float(e.get("x")) + w / 2, float(e.get("y")) + h / 2), abs=0.01
             )
             drawn.append((cx, cy, angle, w, h))
-    for side, part in zip(SIDES, (drawn[:29], drawn[29:]), strict=True):
-        keys = [k for k in halves[side] if k.kind == "key"]
+    for side, part in zip(SIDES, (drawn[:30], drawn[30:]), strict=True):
+        keys = halves[side]
         assert_same_geometry([d[:3] for d in part], keys)
         for d, k in zip(part, keys, strict=True):
             assert d[3:] == pytest.approx((k.width, k.height), abs=0.01)
@@ -168,10 +190,10 @@ def test_pdf_geometry_is_actual_size():
         for page, side in zip(pdf.pages, SIDES, strict=True):
             assert (page.width * mm, page.height * mm) == pytest.approx((297, 210), abs=0.1)
             assert max(ln["width"] for ln in page.lines) * mm == pytest.approx(100, abs=0.01)
-            keys = [k for k in halves[side] if k.kind == "key"]
+            keys = halves[side]
             # スイッチの四角の角から中心と角度を求める。pdfplumberのyは下向き
             drawn = []
-            # 灰色で描いた図形がスイッチ。回転したT4だけがcurveとして読まれ、描画順でも最後になる
+            # 灰色で描いた図形がスイッチ。回転の有無で種類が分かれるので、近いキーに対応付ける
             for shape in [s for s in page.rects + page.curves if s["stroking_color"] == 0.75]:
                 pts = [(x * mm, y * mm) for x, y in shape["pts"][:4]]
                 (x0, y0), (x1, y1) = pts[0], pts[1]
@@ -180,7 +202,15 @@ def test_pdf_geometry_is_actual_size():
                     (sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4,
                      math.degrees(math.atan2(y1 - y0, x1 - x0)))
                 )  # fmt: skip
-            assert_same_geometry(drawn, keys)
+            # 全体の中心どうしを合わせてから、モデルの順に並べ替える
+            n = len(keys)
+            dx = (sum(d[0] for d in drawn) - sum(k.x for k in keys)) / n
+            dy = (sum(d[1] for d in drawn) - sum(k.y for k in keys)) / n
+            ordered = [
+                min(drawn, key=lambda d: math.dist(d[:2], (k.x + dx, k.y + dy))) for k in keys
+            ]
+            assert len(drawn) == len(set(ordered))
+            assert_same_geometry(ordered, keys)
 
 
 def test_cli_generates_reproducible_files(tmp_path, capsys):
@@ -192,13 +222,12 @@ def test_cli_generates_reproducible_files(tmp_path, capsys):
     assert main(["--root", str(tmp_path), "generate", "layout"]) == 0
     assert first == {p.name: p.read_bytes() for p in out.iterdir()}
     svg = first["overview.svg"].decode()
-    assert len(re.findall(r'<rect class="cap', svg)) == 58
-    assert len(re.findall(r'<circle class="cap enc', svg)) == 2
+    assert len(re.findall(r'<rect class="cap', svg)) == 60
 
 
 def test_cli_fails_on_interference_and_unimplemented(tmp_path, capsys):
     raw = raw_layout()
-    raw["extras"][1]["x_u"] = 6.0
+    raw["thumbs"][1]["x_u"] = 5.0
     shutil.copytree(ROOT / "config", tmp_path / "config")
     (tmp_path / "config/layout.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
     assert main(["--root", str(tmp_path), "validate"]) == 1

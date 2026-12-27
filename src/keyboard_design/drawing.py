@@ -16,7 +16,7 @@ SWITCH_MM = 14  # MXスイッチ位置の目安として描く四角。製造用
 
 STYLE = """
   .bg { fill: #ffffff } .cap { fill: #f4f5f7; stroke: #3b4252; stroke-width: .4 }
-  .thumb { fill: #dfeaf6 } .enc { fill: #fff6df; stroke-dasharray: 1.5 1 }
+  .thumb { fill: #dfeaf6 } .arc { fill: none; stroke: #d1495b; stroke-width: .5; opacity: .6 }
   text { font-family: "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic", IPAGothic, sans-serif;
          fill: #1f2430; text-anchor: middle }
   .leg { font-size: 4.4px } .id { font-size: 2.1px; fill: #667085 }
@@ -36,15 +36,14 @@ def overview_svg(design: Design, halves: dict[Side, list[Key]]) -> str:
         "left": (MARGIN_MM - left[0], top - left[1]),
         "right": (MARGIN_MM + width_l + HALF_GAP_MM - right[0], top - right[1]),
     }
-    n_keys = sum(k.kind == "key" for s in SIDES for k in halves[s])
-    n_enc = sum(k.kind == "encoder" for s in SIDES for k in halves[s])
+    n_keys = sum(len(halves[s]) for s in SIDES)
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_w:.2f}mm" height="{total_h:.2f}mm"'
         f' viewBox="0 0 {total_w:.2f} {total_h:.2f}">',
         f"<style>{STYLE}</style>",
         f'<rect class="bg" width="{total_w:.2f}" height="{total_h:.2f}"/>',
         f'<text class="ttl" x="{total_w / 2:.2f}" y="10">{escape(design.keyboard.name)}'
-        f" 配列案({n_keys}キー + エンコーダー位置{n_enc}か所)</text>",
+        f" Lotus配列案({n_keys}キー)</text>",
     ]
     names = {"left": "左手側", "right": "右手側"}
     for side in SIDES:
@@ -54,17 +53,19 @@ def overview_svg(design: Design, halves: dict[Side, list[Key]]) -> str:
         out.append(f'<text class="note" x="{cx:.2f}" y="18">{names[side]}</text>')
         for k in halves[side]:
             x, y = k.x + ox, k.y + oy
-            css = "cap enc" if k.kind == "encoder" else "cap"
-            css += " thumb" if "_T" in k.id else ""
-            if k.kind == "encoder":
-                shape = f'<circle class="{css}" cx="{x:.3f}" cy="{y:.3f}" r="{k.width / 2:.3f}"/>'
-            else:
-                shape = (
-                    f'<rect class="{css}" x="{x - k.width / 2:.3f}" y="{y - k.height / 2:.3f}"'
-                    f' width="{k.width:.3f}" height="{k.height:.3f}" rx="1.5"'
-                    f' transform="rotate({k.rotation:g} {x:.3f} {y:.3f})"/>'
-                )
+            css = "cap thumb" if "_T" in k.id else "cap"
+            shape = (
+                f'<rect class="{css}" x="{x - k.width / 2:.3f}" y="{y - k.height / 2:.3f}"'
+                f' width="{k.width:.3f}" height="{k.height:.3f}" rx="1.5"'
+                f' transform="rotate({k.rotation:g} {x:.3f} {y:.3f})"/>'
+            )
             out.append(shape)
+        for c in range(len(design.layout.columns)):
+            column = [k for k in halves[side] if k.id.endswith(f"C{c}")]
+            points = " ".join(f"{k.x + ox:.2f},{k.y + oy:.2f}" for k in column)
+            out.append(f'<polyline class="arc" points="{points}"/>')
+        for k in halves[side]:
+            x, y = k.x + ox, k.y + oy
             out.append(f'<text class="leg" x="{x:.2f}" y="{y + 1:.2f}">{escape(k.legend)}</text>')
             out.append(f'<text class="id" x="{x:.2f}" y="{y + 6:.2f}">{k.id[2:]}</text>')
         out.append(
@@ -73,7 +74,7 @@ def overview_svg(design: Design, halves: dict[Side, list[Key]]) -> str:
         )
     out.append(
         f'<text class="note" x="{total_w / 2:.2f}" y="{total_h - 7:.2f}">'
-        "青: 親指キー / 黄の破線: エンコーダー位置(採用未決定) / 刻印は暫定</text>"
+        "赤線: 列の円弧(上段と下段が内側へ入る) / 青: 親指キー(位置は暫定) / 刻印は暫定</text>"
     )
     return "\n".join([*out, "</svg>", ""])
 
@@ -101,16 +102,10 @@ def print_pdf(design: Design, halves: dict[Side, list[Key]]) -> bytes:
             canvas.translate((k.x + ox) * mm, (top - (k.y - y0)) * mm)
             canvas.saveState()
             canvas.rotate(-k.rotation)
-            if k.kind == "encoder":
-                canvas.setDash(3, 2)
-                canvas.circle(0, 0, k.width / 2 * mm)
-            else:
-                w, h = k.width * mm, k.height * mm
-                canvas.roundRect(-w / 2, -h / 2, w, h, 1.5 * mm)
-                canvas.setStrokeGray(0.75)
-                canvas.rect(
-                    -SWITCH_MM / 2 * mm, -SWITCH_MM / 2 * mm, SWITCH_MM * mm, SWITCH_MM * mm
-                )
+            w, h, sw = k.width * mm, k.height * mm, SWITCH_MM * mm
+            canvas.roundRect(-w / 2, -h / 2, w, h, 1.5 * mm)
+            canvas.setStrokeGray(0.75)
+            canvas.rect(-sw / 2, -sw / 2, sw, sw)
             canvas.restoreState()
             canvas.setFont("Helvetica", 12)
             canvas.drawCentredString(0, -1.5 * mm, k.legend)

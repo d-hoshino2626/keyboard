@@ -1,5 +1,5 @@
 # キーボード全体の基本仕様
-name: lotus58-proto
+name: lotus-proto
 mcu: seeed_xiao_nrf52840_plus # 通常版XIAO nRF52840ではない
 firmware: zmk
 split:

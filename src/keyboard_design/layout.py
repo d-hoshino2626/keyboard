@@ -16,7 +16,6 @@ class Key:
 
     id: str
     side: Side
-    kind: str
     x: float
     y: float
     width: float  # キーキャップの外形
@@ -34,40 +33,31 @@ class Key:
         ]
 
 
+def arc_offset_u(angle_deg: float, step_deg: float) -> Point:
+    """A段(0度)のキー中心から見た、同じ列で angle_deg の段にあるキー中心の位置(左手側、u)。
+
+    1u四方の枠を step_deg ずつ回し、隣どうしの内側の角が接するように並べた円弧。
+    """
+    radius = 0.5 / math.tan(math.radians(step_deg / 2)) + 0.5
+    angle = math.radians(angle_deg)
+    return radius * (1 - math.cos(angle)), -radius * math.sin(angle)
+
+
 def _left_keys(layout: Layout) -> list[Key]:
-    pitch, gap = layout.pitch_mm, layout.keycap_gap_mm
+    pitch = layout.pitch_mm
+    cap = pitch - layout.keycap_gap_mm
     legends = layout.legends["left"]
-    keys = [
-        Key(
-            id=f"L_R{r}C{c}",
-            side="left",
-            kind="key",
-            x=col.x_u * pitch,
-            y=(col.y_u + r) * pitch,
-            width=pitch - gap,
-            height=pitch - gap,
-            rotation=0,
-            matrix=(r, c),
-            legend=legends.main[r][c],
-        )
-        for r in range(layout.rows)
-        for c, col in enumerate(layout.columns)
-    ]
-    keys += [
-        Key(
-            id=f"L_{e.id}",
-            side="left",
-            kind=e.kind,
-            x=e.x_u * pitch,
-            y=e.y_u * pitch,
-            width=e.w_u * pitch - gap,
-            height=e.h_u * pitch - gap,
-            rotation=e.rotation_deg,
-            matrix=e.matrix,
-            legend=legends.extras[e.id],
-        )
-        for e in layout.extras
-    ]
+    keys = []
+    for r, angle in enumerate(layout.row_angles_deg):
+        dx, dy = arc_offset_u(angle, layout.row_step_deg)
+        present = [(c, col) for c, col in enumerate(layout.columns) if col.rows > r]
+        for (c, col), legend in zip(present, legends.main[r], strict=True):
+            x, y = (col.x_u + dx) * pitch, (col.y_u + dy) * pitch
+            keys.append(Key(f"L_R{r}C{c}", "left", x, y, cap, cap, angle, (r, c), legend))
+    for t in layout.thumbs:
+        x, y = t.x_u * pitch, t.y_u * pitch
+        legend = legends.thumbs[t.id]
+        keys.append(Key(f"L_{t.id}", "left", x, y, cap, cap, t.rotation_deg, t.matrix, legend))
     return keys
 
 
@@ -76,21 +66,13 @@ def build_keys(layout: Layout, side: Side) -> list[Key]:
     if side == "left":
         return left
     legends = layout.legends["right"]
-    n_main = layout.rows * len(layout.columns)
-    keys = []
-    for i, key in enumerate(left):
-        name = key.id.removeprefix("L_")
-        if i < n_main:
-            r, c = key.matrix
-            legend = legends.main[r][len(layout.columns) - 1 - c]  # 図の並びは内側が先頭
-        else:
-            legend = legends.extras[name]
-        keys.append(
-            replace(
-                key, id=f"R_{name}", side="right", x=-key.x, rotation=-key.rotation, legend=legend
-            )
-        )
-    return keys
+    # 図の並びは内側が先頭なので、外側から数える左手側とは逆順になる
+    texts = [t for row in legends.main for t in reversed(row)]
+    texts += [legends.thumbs[t.id] for t in layout.thumbs]
+    return [
+        replace(k, id="R_" + k.id[2:], side="right", x=-k.x, rotation=-k.rotation, legend=text)
+        for k, text in zip(left, texts, strict=True)
+    ]
 
 
 def bounds(keys: list[Key]) -> tuple[float, float, float, float]:
@@ -100,10 +82,7 @@ def bounds(keys: list[Key]) -> tuple[float, float, float, float]:
 
 
 def overlap(a: Key, b: Key, tolerance: float = 1e-6) -> bool:
-    """回転した長方形どうしの重なりを分離軸定理で判定する。
-
-    エンコーダーは円を囲む正方形として扱う(干渉を見落とさない安全側の近似)。
-    """
+    """回転した長方形どうしの重なりを分離軸定理で判定する。"""
     pa, pb = a.corners(), b.corners()
     for poly in (pa, pb):
         for (x1, y1), (x2, y2) in ((poly[0], poly[1]), (poly[1], poly[2])):

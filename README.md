@@ -1,6 +1,6 @@
 # keyboard
 
-左右分割の無線キーボードの設計リポジトリ。現在は、Lotus58に基づく58キーの配列案まで。
+左右分割の無線キーボードの設計リポジトリ。現在は、Lotus配列(Lotus 58とは別の配列)の60キーの配列案まで。
 
 - 要求仕様: [init.md](init.md)
 - 設計判断: [docs/design_decisions.md](docs/design_decisions.md)

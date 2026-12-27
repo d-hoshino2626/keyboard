@@ -10,6 +10,7 @@ Side = Literal["left", "right"]
 # 真偽値や文字列を数値に変換しない(YAMLの書き間違いを見逃さないため)
 Number = Annotated[float, Strict()]
 Integer = Annotated[int, Strict()]
+HOME_ROW = 2  # A段。数字段、Q段の次
 SIDES: tuple[Side, ...] = ("left", "right")
 
 
@@ -40,62 +41,65 @@ class Column(Model):
     name: str
     x_u: Number
     y_u: Number
+    rows: Integer = Field(gt=0)
 
 
-class Extra(Model):
-    id: str = Field(pattern=r"^[A-Z][A-Z0-9]*$")
-    kind: Literal["key", "encoder"] = "key"
+class Thumb(Model):
+    id: str = Field(pattern=r"^T[0-9]+$")  # 主要部のID(R0C0など)と区別する
     x_u: Number
     y_u: Number
-    w_u: Number = Field(default=1, gt=0)
-    h_u: Number = Field(default=1, gt=0)
-    rotation_deg: Number = 0
+    rotation_deg: Number
     matrix: tuple[Integer, Integer]
 
 
 class Legends(Model):
     main: list[list[str]]
-    extras: dict[str, str]
+    thumbs: dict[str, str]
 
 
 class Layout(Model):
     pitch_mm: Number = Field(gt=0)
     keycap_gap_mm: Number = Field(ge=0)
-    rows: Integer = Field(gt=0)
+    row_angles_deg: list[Number] = Field(min_length=HOME_ROW + 1)
     columns: list[Column] = Field(min_length=1)
-    extras: list[Extra]
+    thumbs: list[Thumb]
     legends: dict[Side, Legends]
+
+    @property
+    def row_step_deg(self) -> float:
+        return self.row_angles_deg[0] - self.row_angles_deg[1]
 
     @model_validator(mode="after")
     def check(self) -> "Layout":
         if self.keycap_gap_mm >= self.pitch_mm:
             raise ValueError("keycap_gap_mm は pitch_mm より小さくしてください")
+        angles = self.row_angles_deg
+        steps = [a - b for a, b in zip(angles, angles[1:], strict=False)]
+        if self.row_step_deg <= 0 or any(abs(s - self.row_step_deg) > 1e-9 for s in steps):
+            raise ValueError("row_angles_deg は奥から順に、同じ角度ずつ小さくしてください")
+        if angles[HOME_ROW] != 0 or max(map(abs, angles)) >= 90:
+            raise ValueError("row_angles_deg は3番目(A段)を0、全体を±90度未満にしてください")
         xs = [c.x_u for c in self.columns]
         if any(a >= b for a, b in zip(xs, xs[1:], strict=False)):
             raise ValueError("columns は x_u の小さい順(外側から内側)に並べてください")
-        for e in self.extras:
-            if min(e.w_u, e.h_u) * self.pitch_mm <= self.keycap_gap_mm:
-                raise ValueError(f"{e.id}: keycap_gap_mm を引くと大きさが0以下になります")
-            if e.kind == "encoder" and e.w_u != e.h_u:
-                raise ValueError(f"{e.id}: エンコーダーは円なので w_u と h_u を同じにしてください")
-        extra_ids = {e.id for e in self.extras}
+        counts = [c.rows for c in self.columns]
+        if max(counts) != len(angles):
+            raise ValueError("columns の最大の rows と row_angles_deg の数を同じにしてください")
+        thumb_ids = {k.id for k in self.thumbs}
+        shape = [sum(n > r for n in counts) for r in range(len(angles))]
         for side in SIDES:
             if side not in self.legends:
                 raise ValueError(f"legends.{side} がありません")
             legends = self.legends[side]
-            shape = [len(row) for row in legends.main]
-            if shape != [len(self.columns)] * self.rows:
-                raise ValueError(
-                    f"legends.{side}.main が {self.rows}行x{len(self.columns)}列でない"
-                )
-            texts = [t for row in legends.main for t in row] + list(legends.extras.values())
-            for text in texts:
+            if [len(row) for row in legends.main] != shape:
+                raise ValueError(f"legends.{side}.main の各段の数が {shape} でない")
+            for text in [t for row in legends.main for t in row] + list(legends.thumbs.values()):
                 if not (text.isascii() and text.isprintable()):
                     raise ValueError(
                         f"刻印 {text!r}: 印刷用PDFで表示できる英数字と記号だけ使えます"
                     )
-            if set(legends.extras) != extra_ids:
-                raise ValueError(f"legends.{side}.extras のIDが extras と一致しない")
+            if set(legends.thumbs) != thumb_ids:
+                raise ValueError(f"legends.{side}.thumbs のIDが thumbs と一致しない")
         return self
 
 

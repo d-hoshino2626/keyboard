@@ -36,8 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         design, halves = _load_checked(args.root)
         for side in SIDES:
-            count = sum(k.kind == "key" for k in halves[side])
-            print(f"{side}: {count}キー、重複と干渉なし")
+            print(f"{side}: {len(halves[side])}キー、重複と干渉なし")
         if args.command == "generate":
             # 片方だけ更新されるのを避けるため、両方できてから書き込む
             svg_data = overview_svg(design, halves).encode()
