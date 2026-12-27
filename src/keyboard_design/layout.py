@@ -104,3 +104,12 @@ def find_problems(keys: list[Key]) -> list[str]:
     problems += [f"マトリクス位置が負: {k.id} {k.matrix}" for k in keys if min(k.matrix) < 0]
     problems += [f"干渉: {a.id} と {b.id}" for a, b in combinations(keys, 2) if overlap(a, b)]
     return problems
+
+
+def hole_keys(keys: list[Key], width: float, height: float) -> list[Key]:
+    """キーの外形をプレートの穴に置き換える。穴どうしが重なるか接するならエラーにする。"""
+    holes = [replace(k, width=width, height=height) for k in keys]
+    for a, b in combinations(holes, 2):
+        if overlap(a, b, tolerance=-1e-6):  # 負の許容値で、接しているだけの場合も含める
+            raise ValueError(f"プレートの穴がつながります: {a.id} と {b.id}")
+    return holes
