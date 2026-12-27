@@ -1,1 +1,24 @@
-# README
+# keyboard
+
+左右分割の無線キーボードの設計リポジトリ。現在は、Lotus配列(Lotus 58とは別の配列)の60キーの配列案まで。
+
+- 要求仕様: [init.md](init.md)
+- 設計判断: [docs/design_decisions.md](docs/design_decisions.md)
+- 座標系: [docs/coordinate_system.md](docs/coordinate_system.md)
+
+## 使い方
+
+[uv](https://docs.astral.sh/uv/) が必要。
+
+```bash
+uv run keyboard validate         # 設定、キーの重複、干渉を検証
+uv run keyboard generate layout  # 確認用の図を output/layout/ に生成
+uv run pytest                    # テスト
+```
+
+| 生成物 | 用途 |
+|---|---|
+| `overview.svg` | 左右の全体図。ブラウザで開く |
+| `print_1to1_a4.pdf` | 原寸図。A4横に「実際のサイズ(100%)」で印刷し、手を置いて確認する |
+
+配列を変えるときは `config/layout.yaml` を編集し、生成し直す。`output/` は直接編集しない。

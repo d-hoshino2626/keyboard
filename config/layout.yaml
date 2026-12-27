@@ -1,0 +1,48 @@
+# Lotus配列のキー配置(左手側だけを定義し、右手側は左右反転で生成する)
+#
+# Lotus配列は蓮乃紫氏の考案。Lotus 58とは別の配列。根拠は docs/design_decisions.md の003
+# 座標系: docs/coordinate_system.md
+#   単位uは pitch_mm の倍数。xは右(内側)、yは手前が正。角度は時計回りが正。
+
+pitch_mm: 19.05
+keycap_gap_mm: 1.05 # 暫定。隣り合うキーキャップの隙間(干渉検査と作図に使用)
+
+# 各段の角度。奥の段から順に、数字 / Q / A / Z / 最下段。
+# 段が変わるごとに同じ角度だけ回り、列が内側へ巻く円弧になる。半径は角度差から計算する
+row_angles_deg: [20, 10, 0, -10, -20]
+
+# 列の位置(A段のキーの中心)と段数。外側から順に並べる
+# 横の間隔1.04uは、±20°の段で隣のキーキャップと当たらないための値(暫定)
+columns:
+  - { name: 小指外側, x_u: 0.00, y_u: 0.00, rows: 5 }
+  - { name: 小指, x_u: 1.04, y_u: 0.00, rows: 5 }
+  - { name: 薬指, x_u: 2.08, y_u: 0.00, rows: 5 }
+  - { name: 中指, x_u: 3.12, y_u: 0.00, rows: 4 }
+  - { name: 人差し指, x_u: 4.16, y_u: 0.17, rows: 4 }
+  - { name: 人差し指内側, x_u: 5.20, y_u: 0.34, rows: 4 }
+
+# 親指キー(位置と角度は暫定)。matrix は [行, 列]
+thumbs:
+  - { id: T1, x_u: 4.50, y_u: 2.50, rotation_deg: 0, matrix: [4, 3] }
+  - { id: T2, x_u: 5.58, y_u: 2.62, rotation_deg: 12, matrix: [4, 4] }
+  - { id: T3, x_u: 6.61, y_u: 2.95, rotation_deg: 24, matrix: [4, 5] }
+
+# 刻印(US配列、暫定)。図の表示用で、ZMKのキーマップではない。
+# main は図で見たとおり左から右に並べる
+legends:
+  left:
+    main:
+      - [Esc, "1", "2", "3", "4", "5"]
+      - [Tab, Q, W, E, R, T]
+      - [Ctrl, A, S, D, F, G]
+      - [Shift, Z, X, C, V, B]
+      - ["`", GUI, Alt]
+    thumbs: { T1: Lower, T2: Space, T3: Del }
+  right:
+    main:
+      - ["6", "7", "8", "9", "0", "-"]
+      - [Y, U, I, O, P, "="]
+      - [H, J, K, L, ;, "'"]
+      - [N, M, ",", ., /, Shift]
+      - ["[", "]", "\\"]
+    thumbs: { T1: Raise, T2: Enter, T3: Bksp }

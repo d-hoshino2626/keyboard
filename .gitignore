@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# 自動生成物(uv run keyboard generate layout で再生成)
+output/
