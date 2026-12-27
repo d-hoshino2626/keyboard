@@ -5,7 +5,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from itertools import combinations
 
-from .schema import Layout, Plate, Side
+from .schema import Layout, Side
 
 Point = tuple[float, float]
 
@@ -106,9 +106,9 @@ def find_problems(keys: list[Key]) -> list[str]:
     return problems
 
 
-def hole_keys(plate: Plate, keys: list[Key]) -> list[Key]:
+def hole_keys(keys: list[Key], width: float, height: float) -> list[Key]:
     """キーの外形をプレートの穴に置き換える。穴どうしが重なるか接するならエラーにする。"""
-    holes = [replace(k, width=plate.hole_mm, height=plate.hole_mm) for k in keys]
+    holes = [replace(k, width=width, height=height) for k in keys]
     for a, b in combinations(holes, 2):
         if overlap(a, b, tolerance=-1e-6):  # 負の許容値で、接しているだけの場合も含める
             raise ValueError(f"プレートの穴がつながります: {a.id} と {b.id}")

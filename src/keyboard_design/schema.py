@@ -103,10 +103,15 @@ class Layout(Model):
         return self
 
 
+class SwitchHoleFile(Model):
+    file: str
+    rotation_deg: tuple[Number, Number, Number]
+
+
 class Plate(Model):
     thickness_mm: Number = Field(gt=0)
-    hole_mm: Number = Field(gt=0)
     margin_mm: Number = Field(gt=0)
+    switch_hole: SwitchHoleFile
 
 
 class Design(Model):
