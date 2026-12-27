@@ -1,0 +1,8 @@
+# 電子回路。左右の基板で同じピン割り当てを使う
+# ピンの一覧と根拠: docs/technical_research.md
+matrix:
+  # 並び順が config/layout.yaml の matrix の [行, 列] に対応する(列は左右とも外側から)
+  # 11本ともD0〜D10に収まるので、Plusで増えたピンは空いている。基板の配線しだいで入れ替える(暫定)
+  columns: [D0, D1, D2, D3, D4, D5]
+  rows: [D6, D7, D8, D9, D10]
+  diode_direction: col2row # 暫定。電流が列から行へ流れる向き
