@@ -5,6 +5,7 @@
 - 要求仕様: [init.md](init.md)
 - 設計判断: [docs/design_decisions.md](docs/design_decisions.md)
 - ツールの準備とファームウェアのビルド: [docs/toolchain.md](docs/toolchain.md)
+- マイコン単体での動作確認: [docs/bench_test.md](docs/bench_test.md)
 - 座標系: [docs/coordinate_system.md](docs/coordinate_system.md)
 
 ## 使い方

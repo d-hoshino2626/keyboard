@@ -37,6 +37,18 @@ ZEPHYR_SDK_INSTALL_DIR=<SDKの場所> uv run --group firmware keyboard build fir
 
 USBのキー入力は、Central側(現在は左手側)だけで有効になる。`config/keyboard.yaml` の `host_connections` から `usb` を外すと、両側で無効になる。
 
+### 設定の消去用ファーム
+
+左右のペアリングをやり直すときに両方へ書き込む、ZMK標準の `settings_reset` は次の2つのコマンドで `output/firmware/settings_reset.uf2` に作る。
+
+```bash
+(cd firmware && ZEPHYR_SDK_INSTALL_DIR=<SDKの場所> uv run --group firmware west build -p -s zmk/app -d ../output/firmware/build/reset -b xiao_ble//zmk -- -DSHIELD=settings_reset -DZephyr_DIR="$PWD/zephyr/share/zephyr-package/cmake")
+```
+
+```bash
+cp output/firmware/build/reset/zephyr/zmk.uf2 output/firmware/settings_reset.uf2
+```
+
 ## ファイルの役割
 
 | 場所 | 種類 |
