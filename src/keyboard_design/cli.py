@@ -8,7 +8,7 @@ import yaml
 from pydantic import ValidationError
 
 from .drawing import overview_svg, print_pdf
-from .layout import Key, build_keys, find_problems
+from .layout import Key, build_keys, find_problems, hole_keys
 from .schema import SIDES, Design, Side, load
 
 
@@ -18,7 +18,51 @@ def _load_checked(root: Path) -> tuple[Design, dict[Side, list[Key]]]:
     problems = [f"{side}: {p}" for side in SIDES for p in find_problems(halves[side])]
     if problems:
         raise ValueError("\n".join(problems))
+    for side in SIDES:
+        hole_keys(design.plate, halves[side])
     return design, halves
+
+
+def _write_all(out: Path, files: dict[str, bytes]) -> None:
+    """すべて書き込む。途中で失敗したら元に戻し、新旧の生成物を混在させない。"""
+    out.mkdir(parents=True, exist_ok=True)
+    old = {name: (out / name).read_bytes() for name in files if (out / name).is_file()}
+    done = []
+    try:
+        for name, data in files.items():
+            tmp = out / f".{name}.tmp"
+            try:
+                tmp.write_bytes(data)
+                tmp.replace(out / name)
+            finally:
+                tmp.unlink(missing_ok=True)
+            done.append(name)
+    except OSError:
+        for name in done:
+            if name in old:
+                (out / name).write_bytes(old[name])
+            else:
+                (out / name).unlink()
+        raise
+
+
+def _layout_files(design: Design, halves: dict[Side, list[Key]]) -> dict[str, bytes]:
+    return {
+        "print_1to1_a4.pdf": print_pdf(design, halves),
+        "overview.svg": overview_svg(design, halves).encode(),
+    }
+
+
+def _mechanical_files(design: Design, halves: dict[Side, list[Key]]) -> dict[str, bytes]:
+    from .plate import build_plate, step_bytes  # CADの読み込みは遅いので必要なときだけ
+
+    files = {}
+    for side in SIDES:
+        part = build_plate(design.plate, halves[side])
+        size = part.bounding_box().size
+        print(f"{side}: プレート {size.X:.1f} x {size.Y:.1f} x {size.Z:.1f} mm")
+        files[f"plate_{side}.step"] = step_bytes(part, f"plate_{side}")
+    return files
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     generate.add_argument("target", choices=["layout", "pcb", "mechanical", "firmware"])
     args = parser.parse_args(argv)
 
-    if args.command == "generate" and args.target != "layout":
+    if args.command == "generate" and args.target not in ("layout", "mechanical"):
         print(f"generate {args.target} は未実装です", file=sys.stderr)
         return 2
     try:
@@ -38,16 +82,12 @@ def main(argv: list[str] | None = None) -> int:
         for side in SIDES:
             print(f"{side}: {len(halves[side])}キー、重複と干渉なし")
         if args.command == "generate":
-            # 片方だけ更新されるのを避けるため、両方できてから書き込む
-            svg_data = overview_svg(design, halves).encode()
-            pdf_data = print_pdf(design, halves)
-            out = args.root / "output" / "layout"
-            out.mkdir(parents=True, exist_ok=True)
-            svg, pdf = out / "overview.svg", out / "print_1to1_a4.pdf"
-            # PDFはビューアーがロックしていることがあるので先に書き、失敗ならSVGも更新しない
-            pdf.write_bytes(pdf_data)
-            svg.write_bytes(svg_data)
-            print(f"生成: {svg}\n生成: {pdf}")
+            make = _layout_files if args.target == "layout" else _mechanical_files
+            files = make(design, halves)
+            out = args.root / "output" / args.target
+            _write_all(out, files)
+            for name in files:
+                print(f"生成: {out / name}")
     except (OSError, yaml.YAMLError, ValidationError, ValueError) as e:
         print(f"エラー:\n{e}", file=sys.stderr)
         return 1

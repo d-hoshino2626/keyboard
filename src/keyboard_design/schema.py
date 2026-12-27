@@ -103,9 +103,16 @@ class Layout(Model):
         return self
 
 
+class Plate(Model):
+    thickness_mm: Number = Field(gt=0)
+    hole_mm: Number = Field(gt=0)
+    margin_mm: Number = Field(gt=0)
+
+
 class Design(Model):
     keyboard: Keyboard
     layout: Layout
+    plate: Plate
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -128,4 +135,4 @@ def load(config_dir: Path) -> Design:
         text = (config_dir / f"{name}.yaml").read_text(encoding="utf-8")
         return yaml.load(text, Loader=UniqueKeyLoader)
 
-    return Design(keyboard=read("keyboard"), layout=read("layout"))
+    return Design(keyboard=read("keyboard"), layout=read("layout"), plate=read("plate"))
