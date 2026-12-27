@@ -35,6 +35,7 @@ class SwitchHole:
     width: float  # 中心から対称にとった、穴全体が入る大きさ(干渉検査では安全側になる)
     height: float
     depth: float  # 板厚
+    opening: tuple[float, float]  # スイッチが入る上面の開口の実寸
 
 
 def load_switch_hole(plate: Plate, root: Path) -> SwitchHole:
@@ -66,11 +67,12 @@ def load_switch_hole(plate: Plate, root: Path) -> SwitchHole:
     top = [f for f in voids[0].faces() if f.bounding_box().min.Z > box.max.Z - TOLERANCE_MM]
     if len(top) != 1:
         raise ValueError(f"{path}: 上面の開口が1つではありません(上下が逆の可能性があります)")
-    center = top[0].bounding_box().center()
+    opening = top[0].bounding_box()
+    center = opening.center()
     void = Pos(-center.X, -center.Y, -box.min.Z) * voids[0]
     width = 2 * max(center.X - hole.min.X, hole.max.X - center.X)
     height = 2 * max(center.Y - hole.min.Y, hole.max.Y - center.Y)
-    return SwitchHole(void, width, height, box.size.Z)
+    return SwitchHole(void, width, height, box.size.Z, (opening.size.X, opening.size.Y))
 
 
 def build_plate(plate: Plate, hole: SwitchHole, keys: list[Key]) -> Part:

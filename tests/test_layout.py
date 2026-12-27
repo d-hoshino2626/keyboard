@@ -225,12 +225,10 @@ def test_cli_generates_reproducible_files(tmp_path, capsys):
     assert len(re.findall(r'<rect class="cap', svg)) == 60
 
 
-def test_cli_fails_on_interference_and_unimplemented(tmp_path, capsys):
+def test_cli_fails_on_interference(tmp_path, capsys):
     raw = raw_layout()
     raw["thumbs"][1]["x_u"] = 5.0
     shutil.copytree(ROOT / "config", tmp_path / "config")
     (tmp_path / "config/layout.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
     assert main(["--root", str(tmp_path), "validate"]) == 1
     assert "干渉: L_" in capsys.readouterr().err
-    assert main(["generate", "pcb"]) == 2
-    assert "未実装" in capsys.readouterr().err

@@ -155,6 +155,11 @@ class Matrix(Model):
         return self
 
 
+class Pcb(Model):
+    thickness_mm: Number = Field(gt=0)
+    plate_to_pcb_mm: Number = Field(gt=0)
+
+
 class Electronics(Model):
     matrix: Matrix
 
@@ -164,6 +169,7 @@ class Design(Model):
     layout: Layout
     plate: Plate
     electronics: Electronics
+    pcb: Pcb
 
     @model_validator(mode="after")
     def check(self) -> "Design":

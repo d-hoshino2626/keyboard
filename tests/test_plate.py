@@ -156,6 +156,7 @@ def test_switch_center_is_top_opening(design, tmp_path):
     hole = load_switch_hole(design.plate.model_copy(update={"switch_hole": file}), tmp_path)
     assert boxes(hole.void, 5)[0] == pytest.approx([-7, 7, -7, 7], abs=0.001)
     assert (hole.width, hole.height) == pytest.approx((14, 16), abs=0.001)
+    assert hole.opening == pytest.approx((14, 14), abs=0.001)
 
 
 def test_plate_values_requested_by_user(design):
