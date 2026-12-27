@@ -195,8 +195,8 @@ def board_text(design: Design, left: list[Key]) -> str:
     ]
     for i, pin in enumerate(pins):
         header.append(
-            f'(pad "{i + 1}" thru_hole circle (at {_n(i * HEADER_PITCH)} 0) (size 1.7 1.7) (drill 1)'
-            f' (layers "*.Cu" "*.Mask") {net(pin)})'
+            f'(pad "{i + 1}" thru_hole circle (at {_n(i * HEADER_PITCH)} 0)'
+            f' (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask") {net(pin)})'
         )
         at = (header_x(i), HEADER[1] + 2.2)
         items += [text("gr_text", pin, at, side, 1.0) for side in ("F.SilkS", "B.SilkS")]
