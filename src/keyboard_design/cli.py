@@ -1,12 +1,14 @@
 """設計作業のCLI。"""
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
 import yaml
 from pydantic import ValidationError
 
+from . import firmware
 from .drawing import overview_svg, print_pdf
 from .layout import Key, build_keys, find_problems, hole_keys
 from .schema import SIDES, Design, Side, load
@@ -42,6 +44,17 @@ def _write_all(out: Path, files: dict[str, bytes]) -> None:
             else:
                 (out / name).unlink()
         raise
+
+
+def _generate_shield(design: Design, halves: dict[Side, list[Key]], root: Path) -> Path:
+    module = root.resolve() / "output" / "firmware" / "module"
+    if module.exists():
+        shutil.rmtree(module)  # 設計から消えたファイルを残さない
+    for name, text in firmware.shield_files(design, halves).items():
+        (module / name).parent.mkdir(parents=True, exist_ok=True)
+        (module / name).write_text(text, encoding="utf-8")
+    print(f"生成: {module}")
+    return module
 
 
 def _layout_files(design: Design, halves: dict[Side, list[Key]]) -> dict[str, bytes]:
@@ -80,24 +93,37 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("validate", help="設定ファイルと配列の制約を検証")
     generate = sub.add_parser("generate", help="設計データを生成")
     generate.add_argument("target", choices=["layout", "pcb", "mechanical", "firmware"])
+    build = sub.add_parser("build", help="ファームウェアをビルド")
+    build.add_argument("target", choices=["firmware"])
+    build.add_argument("--side", choices=SIDES, help="省略すると左右両方")
     args = parser.parse_args(argv)
 
-    if args.command == "generate" and args.target not in ("layout", "mechanical"):
+    if args.command == "generate" and args.target == "pcb":
         print(f"generate {args.target} は未実装です", file=sys.stderr)
         return 2
     try:
+        sides = [args.side] if getattr(args, "side", None) else list(SIDES)
+        if args.command == "build":
+            firmware.remove_old_firmware(args.root, sides)
         design, halves = _load_checked(args.root)
         for side in SIDES:
             print(f"{side}: {len(halves[side])}キー、重複と干渉なし")
         if args.command == "generate":
             if args.target == "layout":
                 files = _layout_files(design, halves)
-            else:
+            elif args.target == "mechanical":
                 files = _mechanical_files(design, halves, args.root)
+            else:
+                _generate_shield(design, halves, args.root)
+                return 0
             out = args.root / "output" / args.target
             _write_all(out, files)
             for name in files:
                 print(f"生成: {out / name}")
+        elif args.command == "build":
+            module = _generate_shield(design, halves, args.root)
+            for path in firmware.build(design, args.root.resolve(), module, sides):
+                print(f"生成: {path}")
         else:
             _check_switch_hole(design, halves, args.root)
     except (OSError, yaml.YAMLError, ValidationError, ValueError) as e:

@@ -1,9 +1,10 @@
 # keyboard
 
-左右分割の無線キーボードの設計リポジトリ。現在は、Lotus配列(Lotus 58とは別の配列)の60キーの配列案と、Lofree Hadesをはめるプレートまで。
+左右分割の無線キーボードの設計リポジトリ。現在は、Lotus配列(Lotus 58とは別の配列)の60キーの配列案、Lofree Hadesをはめるプレート、ZMKファームウェアのビルドまで。実機では未確認。
 
 - 要求仕様: [init.md](init.md)
 - 設計判断: [docs/design_decisions.md](docs/design_decisions.md)
+- ツールの準備とファームウェアのビルド: [docs/toolchain.md](docs/toolchain.md)
 - 座標系: [docs/coordinate_system.md](docs/coordinate_system.md)
 
 ## 使い方
