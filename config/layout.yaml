@@ -1,0 +1,47 @@
+# キー配置(左手側だけを定義し、右手側は左右反転で生成する)
+#
+# 出典: ZMK v4.1系 app/boards/shields/lotus58/lotus58-layouts.dtsi (MIT)
+#       commit 603bc3c75759ae59ead26d7e772f91157833a2e8
+# 座標系: docs/coordinate_system.md
+#   x_u / y_u はキー中心の位置。単位uは pitch_mm の倍数。xは右、yは手前が正。角度は時計回りが正。
+
+pitch_mm: 19.05
+keycap_gap_mm: 1.05 # 暫定。隣り合うキーキャップの隙間(干渉検査と作図に使用)
+
+# 主要部: 4行 x 6列。y_u は各列の一番奥のキーの中心
+rows: 4
+columns:
+  - { name: 小指外側, x_u: 0.5, y_u: 1.00 }
+  - { name: 小指, x_u: 1.5, y_u: 0.87 }
+  - { name: 薬指, x_u: 2.5, y_u: 0.62 }
+  - { name: 中指, x_u: 3.5, y_u: 0.50 }
+  - { name: 人差し指, x_u: 4.5, y_u: 0.62 }
+  - { name: 人差し指内側, x_u: 5.5, y_u: 0.75 }
+
+# 主要部以外。matrix は [行, 列]
+extras:
+  # 内側上段はエンコーダー専用の位置(58キーには含めない)。採用は未決定
+  - { id: ENC, kind: encoder, x_u: 6.75, y_u: 1.25, matrix: [4, 0] }
+  - { id: IN, x_u: 6.75, y_u: 3.25, matrix: [4, 5] }
+  - { id: T1, x_u: 3.0, y_u: 4.62, matrix: [4, 1] }
+  - { id: T2, x_u: 4.0, y_u: 4.65, matrix: [4, 2] }
+  - { id: T3, x_u: 5.0, y_u: 4.75, matrix: [4, 3] }
+  - { id: T4, x_u: 6.25, y_u: 4.75, h_u: 1.5, rotation_deg: 30, matrix: [4, 4] }
+
+# 刻印(US配列ベース、暫定)。図の表示用で、ZMKのキーマップではない。
+# main は図で見たとおり左から右に並べる
+legends:
+  left:
+    main:
+      - [Esc, "1", "2", "3", "4", "5"]
+      - [Tab, Q, W, E, R, T]
+      - [Ctrl, A, S, D, F, G]
+      - [Shift, Z, X, C, V, B]
+    extras: { ENC: Vol, IN: "[", T1: Alt, T2: GUI, T3: Lower, T4: Space }
+  right:
+    main:
+      - ["6", "7", "8", "9", "0", "`"]
+      - [Y, U, I, O, P, "-"]
+      - [H, J, K, L, ;, "'"]
+      - [N, M, ",", ., /, Shift]
+    extras: { ENC: Page, IN: "]", T1: GUI, T2: Bksp, T3: Raise, T4: Enter }
