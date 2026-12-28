@@ -1,6 +1,6 @@
 # 試作基板の作り方と確認手順
 
-4キー(E、R、D、F)で、Hadesとソケットの組み合わせを確かめる。**まだ製造していない。**
+4キー(E、R、D、F)で、Hadesとソケットの組み合わせを確かめる。**基板はまだ製造していない。**
 
 ## 部品
 
@@ -13,6 +13,12 @@
 | ピンヘッダー 1 x 4、2.54mm間隔 | 1個 | |
 | M2ネジ 8mm程度とナット | 4組 | |
 | Lofree Hades | 4個 | |
+
+## 発注前の確認
+
+`trial_4keys_board.step` と `trial_4keys_plate.step` を3Dプリントして重ね、Hadesの縁がプレートに付くまで入ることと、軸と金属端子が基板の穴に入ることを確かめる。
+
+**2026-12-28: 3Dプリントした試験ピースで、ユーザーが問題なさそうであることを確認した。** ソケットの保持力と導通は、製造した基板で確かめる。
 
 ## 組み立て
 
@@ -42,4 +48,4 @@ KiCad 9の `kicad-cli` が必要。9.0.9で確認した。
 uv run keyboard build pcb
 ```
 
-`kicad-cli` がPATHにない場合は、環境変数 `KICAD_CLI` で場所を指定する。設計ルール検査に通ると、`output/pcb/` に製造データができる。`trial_4keys.kicad_pcb` はKiCad 9で開ける。
+`kicad-cli` がPATHにない場合は、環境変数 `KICAD_CLI` で場所を指定する。設計ルール検査に通ると、`output/pcb/` に製造データ(`trial_4keys_gerber.zip`)、プレート(`trial_4keys_plate.step`)、基板の3Dモデル(`trial_4keys_board.step`)ができる。3Dモデルは銅箔と保護膜を含まないので、厚みは約1.5mmになる。`trial_4keys.kicad_pcb` はKiCad 9で開ける。

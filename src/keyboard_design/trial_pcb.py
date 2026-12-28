@@ -355,14 +355,15 @@ def _kicad(*args: str) -> subprocess.CompletedProcess:
 def remove_production_data(out: Path) -> None:
     """古い設計の製造データを、新しい設計の隣に残さない。"""
     shutil.rmtree(out / "gerber", ignore_errors=True)
-    for name in (f"{NAME}_gerber.zip", "drc.json"):
+    for name in (f"{NAME}_gerber.zip", f"{NAME}_board.step", "drc.json"):
         (out / name).unlink(missing_ok=True)
 
 
 def check_and_export(board: Path) -> list[Path]:
-    """設計ルール検査に通ったときだけ、製造用のデータを書き出す。"""
+    """設計ルール検査に通ったときだけ、製造用のデータと基板の3Dモデルを書き出す。"""
     out = board.parent / "gerber"
     archive = board.parent / f"{NAME}_gerber.zip"
+    model = board.parent / f"{NAME}_board.step"
     report = board.parent / "drc.json"
     remove_production_data(board.parent)
     result = _kicad(
@@ -382,9 +383,12 @@ def check_and_export(board: Path) -> list[Path]:
     for args in (
         ("pcb", "export", "gerbers", "--layers", layers, "-o", f"{out}/", str(board)),
         ("pcb", "export", "drill", "--excellon-separate-th", "-o", f"{out}/", str(board)),
+        ("pcb", "export", "step", "--board-only", "-o", str(model), str(board)),
     ):
         result = _kicad(*args)
         if result.returncode:
             raise ValueError(f"製造データを書き出せませんでした:\n{result.stderr}")
+    if not model.is_file():
+        raise ValueError("基板の3Dモデルを書き出せませんでした")
     shutil.make_archive(str(archive.with_suffix("")), "zip", out)
-    return [report, archive]
+    return [report, archive, model]
