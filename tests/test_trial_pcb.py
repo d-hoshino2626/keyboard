@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from build123d import Axis, GeomType, Vertex
+from build123d import Axis, GeomType, Vertex, import_step
 
 from keyboard_design import trial_pcb
 from keyboard_design.cli import main
@@ -146,6 +146,7 @@ def test_old_production_data_is_removed(tmp_path, broken):
     out = tmp_path / "output/pcb"
     (out / "gerber").mkdir(parents=True)
     old = [out / f"{trial_pcb.NAME}_gerber.zip", out / "drc.json", out / "gerber/old.gbl"]
+    old.append(out / f"{trial_pcb.NAME}_board.step")
     for path in old:
         path.write_bytes(b"old")
     assert main(["--root", str(tmp_path), "generate", "pcb"]) == (1 if broken else 0)
@@ -169,6 +170,30 @@ def test_missing_kicad_is_reported(tmp_path, capsys, monkeypatch):
     assert not list((tmp_path / "output").rglob("*.zip"))
 
 
+def check_board_model(path, design):
+    """基板の3Dモデルの外形と、プレートに重なるスイッチ穴とネジ穴の位置を照合する。"""
+    (solid,) = import_step(path).solids()
+    box = solid.bounding_box()
+    x0, y0, x1, y1 = trial_pcb.BOARD
+    assert (box.min.X, box.max.X, box.min.Y, box.max.Y) == pytest.approx(
+        (x0, x1, -y1, -y0), abs=0.01
+    )
+    holes = [
+        (f.radius * 2, f.axis_of_rotation.position)
+        for f in solid.faces()
+        if f.geom_type == GeomType.CYLINDER
+    ]
+    expected = [(trial_pcb.SCREW_HOLE, p) for p in trial_pcb.SCREWS]
+    for key in trial_pcb.trial_keys(build_keys(design.layout, "left")):
+        place = trial_pcb.Place(key.x, key.y, key.rotation)
+        expected.append((trial_pcb.CENTER_HOLE, (key.x, key.y)))
+        pins = (trial_pcb.PIN_COLUMN, trial_pcb.PIN_DIODE)
+        expected += [(trial_pcb.PIN_HOLE, place(p)) for p in pins]
+    for diameter, (x, y) in expected:
+        same = [c for d, c in holes if d == pytest.approx(diameter, abs=0.01)]
+        assert min(math.dist((x, -y), (c.X, c.Y)) for c in same) < 0.01
+
+
 @pytest.mark.skipif(shutil.which(os.environ.get("KICAD_CLI", "kicad-cli")) is None, reason="KiCad")
 def test_drc_finds_a_missing_connection():
     """DRCに通ることと、配線を1本消すと検出されること。生成物の隣で試す。"""
@@ -181,12 +206,14 @@ def test_drc_finds_a_missing_connection():
         (out / f"{trial_pcb.NAME}.kicad_pro").write_text(trial_pcb.project_text())
         path = out / f"{trial_pcb.NAME}.kicad_pcb"
         path.write_text(text, encoding="utf-8")
-        assert all(p.is_file() for p in trial_pcb.check_and_export(path))
+        outputs = trial_pcb.check_and_export(path)
+        assert all(p.is_file() for p in outputs)
+        check_board_model(outputs[-1], design)
         segment = next(ln for ln in text.splitlines() if ln.strip().startswith("(segment"))
         path.write_text(text.replace(segment + "\n", "", 1), encoding="utf-8")
         with pytest.raises(ValueError, match="unconnected"):
             trial_pcb.check_and_export(path)
-        assert not list(out.glob("*.zip"))
+        assert not list(out.glob("*.zip")) and not list(out.glob("*.step"))
     finally:
         shutil.rmtree(out)
 
