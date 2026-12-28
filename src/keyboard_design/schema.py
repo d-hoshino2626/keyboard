@@ -114,10 +114,74 @@ class Plate(Model):
     switch_hole: SwitchHoleFile
 
 
+# XIAO nRF52840 Plusの端子とnRF52840のピン(出典は docs/technical_research.md)。
+# 次のピンは割り当てられないように含めない
+# - D14、D15: NFC端子。GPIOにするにはファームウェアの設定が必要で、まだ対応していない
+# - D16: バッテリー電圧の測定専用
+XIAO_PLUS_GPIO = {
+    "D0": "P0.02",
+    "D1": "P0.03",
+    "D2": "P0.28",
+    "D3": "P0.29",
+    "D4": "P0.04",
+    "D5": "P0.05",
+    "D6": "P1.11",
+    "D7": "P1.12",
+    "D8": "P1.13",
+    "D9": "P1.14",
+    "D10": "P1.15",
+    "D11": "P0.15",
+    "D12": "P0.19",
+    "D13": "P1.01",
+    "D17": "P1.03",
+    "D18": "P1.05",
+    "D19": "P1.07",
+}
+
+
+class Matrix(Model):
+    columns: list[str] = Field(min_length=1)
+    rows: list[str] = Field(min_length=1)
+    diode_direction: Literal["col2row", "row2col"]
+
+    @model_validator(mode="after")
+    def check(self) -> "Matrix":
+        pins = self.columns + self.rows
+        for pin in pins:
+            if pin not in XIAO_PLUS_GPIO:
+                raise ValueError(f"{pin} はキーマトリクスに使えないピンです")
+            if pins.count(pin) > 1:
+                raise ValueError(f"{pin} が重複しています")
+        return self
+
+
+class Pcb(Model):
+    thickness_mm: Number = Field(gt=0)
+    plate_to_pcb_mm: Number = Field(gt=0)
+
+
+class Electronics(Model):
+    matrix: Matrix
+
+
 class Design(Model):
     keyboard: Keyboard
     layout: Layout
     plate: Plate
+    electronics: Electronics
+    pcb: Pcb
+
+    @model_validator(mode="after")
+    def check(self) -> "Design":
+        """キーの [行, 列] の範囲と、割り当てたピンの数を照合する。"""
+        layout, matrix = self.layout, self.electronics.matrix
+        used = [(r, c) for c, col in enumerate(layout.columns) for r in range(col.rows)] + [
+            t.matrix for t in layout.thumbs
+        ]
+        rows, columns = {r for r, _ in used}, {c for _, c in used}
+        if rows != set(range(len(matrix.rows))) or columns != set(range(len(matrix.columns))):
+            raise ValueError("matrix の行と列のピンの数が、配列の行と列に一致しません")
+        return self
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -140,4 +204,4 @@ def load(config_dir: Path) -> Design:
         text = (config_dir / f"{name}.yaml").read_text(encoding="utf-8")
         return yaml.load(text, Loader=UniqueKeyLoader)
 
-    return Design(keyboard=read("keyboard"), layout=read("layout"), plate=read("plate"))
+    return Design(**{name: read(name) for name in Design.model_fields})

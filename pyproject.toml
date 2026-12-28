@@ -19,6 +19,18 @@ dev = [
     "pytest>=8",
     "ruff>=0.8",
 ]
+firmware = [
+    "anytree>=2.13.0",
+    "intelhex>=2.3.0",
+    "jsonschema>=4.26.0",
+    "packaging>=26.4",
+    "psutil>=7.2.2",
+    "pyelftools>=0.33",
+    "pykwalify>=1.8.0",
+    "semver>=3.2.2",
+    "tqdm>=4.70.2",
+    "west>=1.5.0",
+]
 
 [build-system]
 requires = ["hatchling>=1.26,<2"]

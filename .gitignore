@@ -4,3 +4,9 @@ __pycache__/
 .ruff_cache/
 # 自動生成物(uv run keyboard generate layout で再生成)
 output/
+# ZMKのビルド環境(west updateで取得)
+firmware/.west/
+firmware/zmk/
+firmware/zephyr/
+firmware/modules/
+firmware/optional/
